@@ -48,6 +48,7 @@
 <header>
   <h1>Ice Age by Ear</h1>
   <p>How people understood and survived the last Ice Age, in 25 chapters and 210 pieces, about 4 hours 48 minutes of listening at normal speed. Told by Demarchos of Massalia, an invented Greek scholar who sailed north with the real explorer Pytheas around 325 BC.</p>
+  <p><a href="sample/">Hear a 15-minute recorded sample, read by an AI voice, with sounds</a></p>
 </header>
 <noscript><p>This app needs JavaScript turned on.</p></noscript>
 <main>
@@ -101,6 +102,9 @@
     <div class="row"><button type="button" id="testVoice">Test the voice</button></div>
     <label class="check"><input type="checkbox" id="allLangs"> Show voices for all languages</label>
     <p id="voiceNote" class="note"></p>
+    <div class="valrow"><label for="vVol">Speech volume</label><output id="vVolOut" for="vVol" aria-hidden="true"></output></div>
+    <input type="range" id="vVol" min="0" max="1" step="0.05" value="1">
+    <p class="note">On an iPhone, Safari may ignore the speech volume. If so, use the phone's volume buttons for the voice, and Sound volume below for the sounds.</p>
     <div class="valrow"><label for="rate">Speed</label><output id="rateOut" for="rate" aria-hidden="true"></output></div>
     <input type="range" id="rate" min="0.5" max="2" step="0.05" value="0.95">
     <div class="row"><button type="button" id="slower">Slower</button><button type="button" id="faster">Faster</button></div>
@@ -117,6 +121,20 @@
     <label class="check"><input type="checkbox" id="sounds" checked> Play sounds</label>
     <div class="valrow"><label for="sVol">Sound volume</label><output id="sVolOut" for="sVol" aria-hidden="true"></output></div>
     <input type="range" id="sVol" min="0" max="1" step="0.05" value="0.4">
+    <h3 id="h-layers">Sound layers</h3>
+    <p class="note">Each layer from silent to one and a half times its usual level. 100 percent is the usual level.</p>
+    <div class="valrow"><label for="layer-weather">Wind, blizzard and thunder</label><output id="layer-weather-out" for="layer-weather" aria-hidden="true"></output></div>
+    <input type="range" id="layer-weather" min="0" max="1.5" step="0.05" value="1">
+    <div class="valrow"><label for="layer-ice">Cracking ice</label><output id="layer-ice-out" for="layer-ice" aria-hidden="true"></output></div>
+    <input type="range" id="layer-ice" min="0" max="1.5" step="0.05" value="1">
+    <div class="valrow"><label for="layer-fire">Campfire and flint</label><output id="layer-fire-out" for="layer-fire" aria-hidden="true"></output></div>
+    <input type="range" id="layer-fire" min="0" max="1.5" step="0.05" value="1">
+    <div class="valrow"><label for="layer-water">Water: drips, caves, rivers, rain and sea</label><output id="layer-water-out" for="layer-water" aria-hidden="true"></output></div>
+    <input type="range" id="layer-water" min="0" max="1.5" step="0.05" value="1">
+    <div class="valrow"><label for="layer-beasts">Beasts and birds</label><output id="layer-beasts-out" for="layer-beasts" aria-hidden="true"></output></div>
+    <input type="range" id="layer-beasts" min="0" max="1.5" step="0.05" value="1">
+    <div class="valrow"><label for="layer-voices">Wordless voices: hums, chants and breaths</label><output id="layer-voices-out" for="layer-voices" aria-hidden="true"></output></div>
+    <input type="range" id="layer-voices" min="0" max="1.5" step="0.05" value="1">
     <div class="row"><button type="button" id="sample">Hear a sample</button></div>
     <label class="check"><input type="checkbox" id="soundsLocked" checked> Try to keep sounds going if the screen locks</label>
     <p id="soundNote" class="note">On an iPhone, Safari usually stops the speech when the screen locks, and often the sounds too. Keep the screen on, below, for unbroken listening.</p>
@@ -293,7 +311,7 @@
     voice: $('voice'), testVoice: $('testVoice'), allLangs: $('allLangs'), voiceNote: $('voiceNote'),
     rate: $('rate'), rateOut: $('rateOut'), slower: $('slower'), faster: $('faster'), pitch: $('pitch'), pitchOut: $('pitchOut'),
     labels: $('labels'), pauses: $('pauses'), sleep: $('sleep'), sleepNote: $('sleepNote'),
-    sounds: $('sounds'), sVol: $('sVol'), sVolOut: $('sVolOut'), soundsLocked: $('soundsLocked'), soundNote: $('soundNote'), sample: $('sample'),
+    sounds: $('sounds'), sVol: $('sVol'), vVol: $('vVol'), vVolOut: $('vVolOut'), sVolOut: $('sVolOut'), soundsLocked: $('soundsLocked'), soundNote: $('soundNote'), sample: $('sample'),
     wake: $('wake'), wakeNote: $('wakeNote'), textChapter: $('textChapter'), bookText: $('bookText'), sourceList: $('sourceList')
   };
 
@@ -309,7 +327,11 @@
     order: [], oi: 0, seed: 1, sleepAt: 0, sleepEndChapter: false, cuesFired: []
   };
   var settings = { rate: 0.95, pitch: 0.95, voice: '', allLangs: false, wake: false, labels: true,
-    mode: 'book', pauses: 'short', sounds: true, sVol: 0.4, soundsLocked: true };
+    mode: 'book', pauses: 'short', sounds: true, sVol: 0.4, soundsLocked: true, vVol: 1,
+    layers: { weather: 1, ice: 1, fire: 1, water: 1, beasts: 1, voices: 1 } };
+  var LAYER_NAMES = { weather: 'Wind, blizzard and thunder', ice: 'Cracking ice', fire: 'Campfire and flint', water: 'Water: drips, caves, rivers, rain and sea', beasts: 'Beasts and birds', voices: 'Wordless voices: hums, chants and breaths' };
+  var LAYER_OF = { wind: 'weather', blizzard: 'weather', thunder: 'weather', ice: 'ice', fire: 'fire', stone: 'fire', drips: 'water', cave: 'water', river: 'water', rain: 'water', sea: 'water', thaw: 'water', mammoth: 'beasts', wolves: 'beasts', owl: 'beasts', deer: 'beasts', birds: 'beasts', chant: 'voices', hum: 'voices', breath: 'voices' };
+  function layerGain(name) { var g = settings.layers[LAYER_OF[name]]; return typeof g === 'number' ? g : 1; }
   var lastAnnounce = '';
   function announce(msg) {
     if (msg === lastAnnounce) el.status.textContent = '';
@@ -484,7 +506,7 @@
   function setupUtterance(u) {
     var v = getVoice();
     if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = 'en-GB'; }
-    u.rate = settings.rate; u.pitch = settings.pitch; u.volume = 1;
+    u.rate = settings.rate; u.pitch = settings.pitch; u.volume = settings.vVol;
   }
 
   // ---------- speech engine (from the Narration App: one short piece at a time) ----------
@@ -998,10 +1020,23 @@
         o.start(t); vib.start(t); o.stop(t + dur + 0.1); vib.stop(t + dur + 0.1);
       }
     }
-    var eventOut = null;
+    var eventOut = null, groupOut = {}, groupVerb = {};
+    function group(name) {
+      var g = LAYER_OF[name] || 'weather';
+      if (!groupOut[g]) { groupOut[g] = gainNode(settings.layers[g]); groupOut[g].connect(eventOut); groupVerb[g] = gainNode(settings.layers[g] * 0.5); groupVerb[g].connect(verb); }
+      return g;
+    }
+    function withVerb(g, fn) { var keep = verbIn; verbIn = groupVerb[g] || keep; try { fn(); } finally { verbIn = keep; } }
     function playEvent(name, when) {
       if (!ONE[name] || !ctx) return;
-      try { ONE[name](ctx.currentTime + (when || 0.2), eventOut); log.push(name); if (log.length > 50) log.shift(); } catch (e) {}
+      try { var g = group(name); withVerb(g, function () { ONE[name](ctx.currentTime + (when || 0.2), groupOut[g]); }); log.push(name); if (log.length > 50) log.shift(); } catch (e) {}
+    }
+    function applyLayers() {
+      if (!ctx) return;
+      try {
+        for (var m in beds) beds[m].out.gain.setTargetAtTime(beds[m].level * layerGain(m), ctx.currentTime, 0.3);
+        for (var g in groupOut) { var v = settings.layers[g]; groupOut[g].gain.setTargetAtTime(v, ctx.currentTime, 0.3); groupVerb[g].gain.setTargetAtTime(v * 0.5, ctx.currentTime, 0.3); }
+      } catch (e) {}
     }
     function schedule() {
       if (!ctx) return;
@@ -1011,7 +1046,8 @@
         if (!L.clicks) continue;
         if (L.level <= 0 || !active) { L.next = Math.max(L.next, now); continue; }
         if (L.next < now) L.next = now + 0.02;
-        while (L.next < horizon) { click(L, L.next); L.next += -Math.log(1 - Math.random()) * L.clicks.mean; }
+        var bg = group(n);
+        while (L.next < horizon) { withVerb(bg, function () { click(L, L.next); }); L.next += -Math.log(1 - Math.random()) * L.clicks.mean; }
       }
       if (!active || !settings.sounds) return;
       var wall = Date.now();
@@ -1053,7 +1089,7 @@
         var nb = Object.keys(want).length || 1;
         for (var m in beds) {
           var lv = want[m] ? Math.min(0.75, 1.1 / Math.sqrt(nb)) : 0;
-          beds[m].level = lv; beds[m].out.gain.setTargetAtTime(lv, ctx.currentTime, 2.0);
+          beds[m].level = lv; beds[m].out.gain.setTargetAtTime(lv * layerGain(m), ctx.currentTime, 2.0);
         }
         var now = Date.now(), ne = {};
         for (var e in ev) ne[e] = events[e] || (now + 4000 + Math.random() * 15000);
@@ -1062,6 +1098,7 @@
     }
     return {
       scene: function (name) { try { setScene(name); } catch (e) {} },
+      layers: function () { applyLayers(); },
       cue: function (name) { if (!settings.sounds || !active || !ctx) return false; playEvent(name, 0.15); if (events[name]) events[name] = Date.now() + rangeMs(name); return true; },
       duck: function (on) { if (ducked === on) return; ducked = on; try { applyMaster(true); } catch (e) {} },
       setActive: function (on) {
@@ -1100,6 +1137,12 @@
     el.rateOut.textContent = rt; el.pitchOut.textContent = pt; el.sVolOut.textContent = st;
     el.rate.setAttribute('aria-valuetext', rt + ' normal speed'); el.pitch.setAttribute('aria-valuetext', pt); el.sVol.setAttribute('aria-valuetext', st);
     el.allLangs.checked = !!settings.allLangs; el.wake.checked = !!settings.wake; el.labels.checked = !!settings.labels;
+    var vt = Math.round(settings.vVol * 100) + ' percent';
+    if (el.vVol) { el.vVol.value = settings.vVol; el.vVolOut.textContent = vt; el.vVol.setAttribute('aria-valuetext', vt); }
+    Object.keys(settings.layers).forEach(function (k) {
+      var r = $('layer-' + k), o = $('layer-' + k + '-out'); if (!r) return;
+      var t = Math.round(settings.layers[k] * 100) + ' percent'; r.value = settings.layers[k]; o.textContent = t; r.setAttribute('aria-valuetext', t);
+    });
     el.sounds.checked = !!settings.sounds; el.soundsLocked.checked = !!settings.soundsLocked; el.pauses.value = settings.pauses;
   }
   function clampNum(v, lo, hi, d) { v = parseFloat(v); if (!isFinite(v)) return d; return Math.min(hi, Math.max(lo, Math.round(v * 100) / 100)); }
@@ -1183,6 +1226,11 @@
     el.allLangs.addEventListener('change', function () { settings.allLangs = el.allLangs.checked; saveSettings(); loadVoices(true); });
     el.rate.addEventListener('input', function () { settings.rate = clampNum(el.rate.value, 0.5, 2, 1); showSettings(); saveSettings(); applyLive(); });
     el.pitch.addEventListener('input', function () { settings.pitch = clampNum(el.pitch.value, 0.5, 1.5, 1); showSettings(); saveSettings(); applyLive(); });
+    if (el.vVol) el.vVol.addEventListener('input', function () { settings.vVol = clampNum(el.vVol.value, 0, 1, 1); showSettings(); saveSettings(); applyLive(); });
+    Object.keys(settings.layers).forEach(function (k) {
+      var r = $('layer-' + k); if (!r) return;
+      r.addEventListener('input', function () { settings.layers[k] = clampNum(r.value, 0, 1.5, 1); showSettings(); saveSettings(); Sound.layers(); });
+    });
     el.sVol.addEventListener('input', function () { settings.sVol = clampNum(el.sVol.value, 0, 1, 0.4); showSettings(); saveSettings(); Sound.refresh(); });
     function step(d) { settings.rate = clampNum(Math.round((settings.rate + d) * 20) / 20, 0.5, 2, 1); showSettings(); saveSettings(); applyLive(); announce('Speed ' + fmt(settings.rate) + '.'); }
     el.slower.addEventListener('click', function () { step(-0.05); });
@@ -1241,6 +1289,8 @@
     if (saved.settings) {
       var st = saved.settings;
       settings.rate = clampNum(st.rate, 0.5, 2, 0.95); settings.pitch = clampNum(st.pitch, 0.5, 1.5, 0.95); settings.sVol = clampNum(st.sVol, 0, 1, 0.4);
+      settings.vVol = clampNum(st.vVol, 0, 1, 1);
+      if (st.layers && typeof st.layers === 'object') Object.keys(settings.layers).forEach(function (k) { settings.layers[k] = clampNum(st.layers[k], 0, 1.5, 1); });
       if (typeof st.voice === 'string') settings.voice = st.voice;
       if (st.mode === 'explore' || st.mode === 'book') settings.mode = st.mode;
       if (st.pauses in PAUSES) settings.pauses = st.pauses;
